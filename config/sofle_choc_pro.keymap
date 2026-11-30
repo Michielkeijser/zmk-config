@@ -55,7 +55,7 @@
             compatible = "zmk,behavior-sensor-rotate";
             label = "UNDERGLOW_COLOR";
             #sensor-binding-cells = <0>;
-            bindings = <&rgb_ug RGB_HUI>, <&rgb_ug RGB_HUD>;
+            bindings = <&rgb_ug RGB_HUD>, <&rgb_ug RGB_HUI>;
         };
 
         Custom_scroll: Custom_scroll {
