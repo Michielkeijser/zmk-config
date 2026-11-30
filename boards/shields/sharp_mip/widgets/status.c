@@ -120,13 +120,11 @@ static void draw_screen(struct zmk_widget_status *widget) {
         }
         portrait_rect(&p, 2, 65, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
 
-        portrait_text(&p, 2, 72, 64, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT,
-                      LVGL_FOREGROUND, "BT");
-        draw_profiles(&p, 82, state);
-
+        /* Onderaan gestapeld: CAPS (alleen als aan), BT-profielen, modusbalk. */
         if (state->caps) {
-            portrait_bar(&p, 104, "CAPS", LV_TEXT_ALIGN_CENTER);
+            portrait_bar(&p, 114, "CAPS", LV_TEXT_ALIGN_CENTER);
         }
+        draw_profiles(&p, 128, state);
 
         portrait_bar(&p, 142, state->win ? "WIN" : "MAC", LV_TEXT_ALIGN_CENTER);
     } else {
