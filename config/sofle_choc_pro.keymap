@@ -25,6 +25,7 @@
 #define LOWER  2
 #define RAISE  3
 #define ADJUST 4
+#define COCKPIT 5
 
 &mmv {
     acceleration-exponent = <1>;
@@ -48,7 +49,7 @@
             compatible = "zmk,behavior-sensor-rotate";
             label = "UNDERGLOW_BRIGHTNESS";
             #sensor-binding-cells = <0>;
-            bindings = <&rgb_ug RGB_BRI>, <&rgb_ug RGB_BRD>;
+            bindings = <&rgb_ug RGB_BRD>, <&rgb_ug RGB_BRI>;
         };
 
         Underglow_color: Underglow_color {
@@ -78,6 +79,20 @@
         };
     };
 
+    macros {
+        // WezTerm-leader: tikt Ctrl+Space en daarna de meegegeven toets.
+        // &ldr C = LEADER c (cheat-picker), &ldr B = LEADER b (loot), enz.
+        ldr: ldr {
+            compatible = "zmk,behavior-macro-one-param";
+            #binding-cells = <1>;
+            bindings
+                = <&macro_tap &kp LC(SPACE)>
+                , <&macro_param_1to1>
+                , <&macro_tap &kp MACRO_PLACEHOLDER>
+                ;
+        };
+    };
+
     keymap {
         compatible = "zmk,keymap";
 
@@ -96,7 +111,7 @@
 &kp TAB    &kp Q   &kp W     &kp E     &kp R      &kp T                                              &kp Y   &kp U      &kp I          &kp O     &kp P     &kp BSPC
 &kp GRAVE  &kp A   &kp S     &kp D     &kp F      &kp G                                              &kp H   &kp J      &kp K          &kp L     &kp SEMI  &kp SQT
 &kp LSHFT  &kp Z   &kp X     &kp C     &kp V      &kp B   &kp C_MUTE               &kp C_PLAY_PAUSE  &kp N   &kp M      &kp COMMA      &kp DOT   &kp FSLH  &kp BACKSLASH
-                   &kp LGUI  &kp LALT  &kp LCTRL  &mo 2   &ModTapBal LCMD SPACE    &kp RET           &mo 3   &kp RCTRL  &kp RIGHT_ALT  &kp RGUI
+                   &mo COCKPIT &kp LALT  &kp LCTRL  &mo 2   &ModTapBal LCMD SPACE    &kp RET           &mo 3   &kp RCTRL  &kp RIGHT_ALT  &kp RGUI
             >;
 
             sensor-bindings =
@@ -111,7 +126,7 @@
 &kp TAB    &kp Q   &kp W     &kp E     &kp R      &kp T                                               &kp Y   &kp U      &kp I          &kp O     &kp P     &kp BSPC
 &kp GRAVE  &kp A   &kp S     &kp D     &kp F      &kp G                                               &kp H   &kp J      &kp K          &kp L     &kp SEMI  &kp SQT
 &kp LSHFT  &kp Z   &kp X     &kp C     &kp V      &kp B   &kp C_MUTE                &kp C_PLAY_PAUSE  &kp N   &kp M      &kp COMMA      &kp DOT   &kp FSLH  &kp BACKSLASH
-                   &kp LGUI  &kp LALT  &kp LCTRL  &mo 2   &ModTapBal LCTRL SPACE    &kp RET           &mo 3   &kp RCTRL  &kp RIGHT_ALT  &kp RGUI
+                   &mo COCKPIT &kp LALT  &kp LCTRL  &mo 2   &ModTapBal LCTRL SPACE    &kp RET           &mo 3   &kp RCTRL  &kp RIGHT_ALT  &kp RGUI
             >;
 
             sensor-bindings =
@@ -131,8 +146,8 @@
             >;
 
             sensor-bindings =
-                <&inc_dec_kp C_VOLUME_DOWN C_VOLUME_UP>,
-                <&Custom_scroll>;
+                <&inc_dec_kp LG(Z) LG(LS(Z))>,
+                <&inc_dec_kp LA(LEFT) LA(RIGHT)>;
         };
 
         raise_layer {
@@ -147,8 +162,8 @@
             >;
 
             sensor-bindings =
-                <&inc_dec_kp C_VOLUME_DOWN C_VOLUME_UP>,
-                <&Custom_scroll>;
+                <&inc_dec_kp C_PREV C_NEXT>,
+                <&inc_dec_kp C_BRI_DN C_BRI_UP>;
         };
 
         adjust_layer {
@@ -163,6 +178,28 @@
             >;
 
             sensor-bindings = <&Underglow_color>, <&Underglow_brightness>;
+        };
+
+        cockpit_layer {
+            display-name = "cockpit";
+
+            // Vasthouden met de linker buitenste duimtoets. Elke toets stuurt
+            // de WezTerm-leader (Ctrl+Space) + dezelfde letter, zie LEADER_HELP
+            // in ~/.config/wezterm/wezterm.lua.
+            // Knop links: tabs (Cmd+links/rechts), indrukken = nieuwe tab.
+            // Knop rechts: scrollback (Shift+PgUp/PgDn), indrukken = pane zoomen.
+
+            bindings = <
+&trans  &none   &none   &none   &none   &none                          &none     &none     &none     &none     &none     &ldr MINUS
+&trans  &none   &ldr W  &ldr E  &ldr R  &none                          &ldr Y    &ldr U    &ldr I    &ldr O    &ldr P    &trans
+&trans  &ldr A  &ldr S  &ldr D  &ldr F  &ldr G                         &ldr H    &ldr J    &ldr K    &ldr L    &none     &none
+&trans  &ldr Z  &ldr X  &ldr C  &none   &ldr B   &kp LG(T)    &ldr Z   &ldr N    &ldr M    &none     &none     &ldr FSLH &ldr PIPE
+                &trans  &trans  &trans  &trans   &ldr SPACE   &trans   &trans    &trans    &trans    &trans
+            >;
+
+            sensor-bindings =
+                <&inc_dec_kp LG(LEFT) LG(RIGHT)>,
+                <&inc_dec_kp LS(PG_UP) LS(PG_DN)>;
         };
     };
 };
