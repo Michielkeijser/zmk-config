@@ -70,7 +70,7 @@ static const struct layer_legend layer_legends[] = {
         .knobs = {"L HUE", "R BRIGHT"},
         .left = {"Esc Clr", "1-5 BT", "Tab Pwr", "QW Hue", "ER Sat", "T Effect", "AS Bri",
                  "G RGB", "Sh Boot"},
-        .right = {"6 ClrAll", "U LClk", "O RClk", "IJKL Ms", "\\ Boot"},
+        .right = {"6 ClrAll", "I LClk", "P RClk", "OKL; Mous", "\\ Boot"},
     },
     [5] = {
         .title = "COCKPIT",
