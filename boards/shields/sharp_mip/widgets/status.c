@@ -5,8 +5,7 @@
  *
  * Linkerscherm (central), staand 68 x 160:
  * - basislaag (Mac/Win): batterij + verbinding, grote layernaam, wat de
- *   draaiknoppen doen, batterij links/rechts, Caps Lock, Bluetooth-profielen
- *   en de modus (MAC/WIN);
+ *   draaiknoppen doen, Bluetooth-profielen, Caps Lock en de modus (MAC/WIN);
  * - een vastgehouden layer: titelbalk, knoppen en de legenda van de
  *   linkerhand (zie legend.h).
  */
@@ -31,9 +30,6 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/ble.h>
 #include <zmk/endpoints.h>
 #include <zmk/keymap.h>
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
-#include <zmk/split/central.h>
-#endif
 #if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
 #include <zmk/hid_indicators.h>
 #include <zmk/events/hid_indicators_changed.h>
@@ -100,26 +96,6 @@ static void draw_profiles(struct portrait *p, int y, const struct status_state *
     }
 }
 
-/* Batterijregel: "L [====  ] 78". level 0 = onbekend. */
-static void draw_battery_line(struct portrait *p, int y, const char *side, uint8_t level) {
-    portrait_text(p, 2, y, 8, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT, LVGL_FOREGROUND, side);
-
-    portrait_rect(p, 12, y, 30, 8, LVGL_FOREGROUND);
-    portrait_rect(p, 13, y + 1, 28, 6, LVGL_BACKGROUND);
-    if (level > 0) {
-        portrait_rect(p, 14, y + 2, (level * 26 + 50) / 100, 4, LVGL_FOREGROUND);
-    }
-
-    char text[4];
-    if (level > 0) {
-        snprintf(text, sizeof(text), "%u", (unsigned int)(level > 100 ? 100 : level));
-    } else {
-        strcpy(text, "--");
-    }
-    portrait_text(p, 43, y, 24, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_RIGHT, LVGL_FOREGROUND,
-                  text);
-}
-
 static void draw_screen(struct zmk_widget_status *widget) {
     const struct status_state *state = &widget->state;
     struct portrait p;
@@ -144,17 +120,13 @@ static void draw_screen(struct zmk_widget_status *widget) {
         }
         portrait_rect(&p, 2, 65, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
 
-        draw_battery_line(&p, 69, "L", state->battery);
-        draw_battery_line(&p, 79, "R", state->battery_right);
-        portrait_rect(&p, 2, 90, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
+        portrait_text(&p, 2, 72, 64, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT,
+                      LVGL_FOREGROUND, "BT");
+        draw_profiles(&p, 82, state);
 
         if (state->caps) {
-            portrait_bar(&p, 94, "CAPS", LV_TEXT_ALIGN_CENTER);
+            portrait_bar(&p, 104, "CAPS", LV_TEXT_ALIGN_CENTER);
         }
-
-        portrait_text(&p, 2, 111, 64, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT,
-                      LVGL_FOREGROUND, "BT");
-        draw_profiles(&p, 121, state);
 
         portrait_bar(&p, 142, state->win ? "WIN" : "MAC", LV_TEXT_ALIGN_CENTER);
     } else {
@@ -265,36 +237,6 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_layer_status, struct layer_status_state, laye
 
 ZMK_SUBSCRIPTION(widget_layer_status, zmk_layer_state_changed);
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
-struct peripheral_battery_state {
-    uint8_t level;
-};
-
-static void peripheral_battery_update_cb(struct peripheral_battery_state state) {
-    struct zmk_widget_status *widget;
-    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
-        widget->state.battery_right = state.level;
-        draw_screen(widget);
-    }
-}
-
-static struct peripheral_battery_state peripheral_battery_get_state(const zmk_event_t *eh) {
-    const struct zmk_peripheral_battery_state_changed *ev =
-        as_zmk_peripheral_battery_state_changed(eh);
-    uint8_t level = 0;
-    if (ev != NULL) {
-        level = ev->state_of_charge;
-    } else {
-        zmk_split_central_get_peripheral_battery_level(0, &level);
-    }
-    return (struct peripheral_battery_state){.level = level};
-}
-
-ZMK_DISPLAY_WIDGET_LISTENER(widget_peripheral_battery, struct peripheral_battery_state,
-                            peripheral_battery_update_cb, peripheral_battery_get_state)
-ZMK_SUBSCRIPTION(widget_peripheral_battery, zmk_peripheral_battery_state_changed);
-#endif
-
 #if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
 struct caps_state {
     bool caps;
@@ -326,9 +268,6 @@ int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget_battery_status_init();
     widget_output_status_init();
     widget_layer_status_init();
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
-    widget_peripheral_battery_init();
-#endif
 #if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
     widget_caps_init();
 #endif
