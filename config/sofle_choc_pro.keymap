@@ -77,6 +77,13 @@
             tapping-term-ms = <400>;
             flavor = "balanced";
         };
+
+        // Niet in de keymap gebruiken: stuurt de layer-state naar de
+        // rechterhelft voor het scherm (boards/shields/sharp_mip/layer_sync.c).
+        lsync: lsync {
+            compatible = "zmk,behavior-layer-sync";
+            #binding-cells = <0>;
+        };
     };
 
     macros {

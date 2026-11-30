@@ -3,10 +3,13 @@
  * Copyright (c) 2023 The ZMK Contributors
  * SPDX-License-Identifier: MIT
  *
+ * Rechterscherm (peripheral), staand 68 x 160:
+ * - basislaag: batterij + verbinding, spiekbrief van de layers, modus MAC/WIN;
+ * - een vastgehouden layer: titelbalk en de legenda van de rechterhand.
+ * De layer-state komt van de linkerhelft via layer_sync.c.
  */
 
 #include <zephyr/kernel.h>
-#include <zephyr/random/random.h>
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -22,9 +25,12 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/ble.h>
 
 #include "peripheral_status.h"
+#include "draw.h"
+#include "legend.h"
+#include "../layer_sync.h"
 
-LV_IMG_DECLARE(balloon);
-LV_IMG_DECLARE(mountain);
+/* Layer-index van de Windows-basislaag in config/sofle_choc_pro.keymap. */
+#define WIN_LAYER 1
 
 static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
 
@@ -32,26 +38,40 @@ struct peripheral_status_state {
     bool connected;
 };
 
-static void draw_top(lv_obj_t *widget, lv_color_t cbuf[], const struct status_state *state) {
-    lv_obj_t *canvas = lv_obj_get_child(widget, 0);
+struct layer_sync_state {
+    uint32_t layers;
+};
 
-    lv_draw_label_dsc_t label_dsc;
-    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &lv_font_montserrat_16, LV_TEXT_ALIGN_RIGHT);
-    lv_draw_rect_dsc_t rect_black_dsc;
-    init_rect_dsc(&rect_black_dsc, LVGL_BACKGROUND);
+static uint8_t highest_layer(uint32_t layers) {
+    return layers ? 31 - __builtin_clz(layers) : 0;
+}
 
-    // Fill background
-    lv_canvas_draw_rect(canvas, 0, 0, CANVAS_SIZE, CANVAS_SIZE, &rect_black_dsc);
+static void draw_screen(struct zmk_widget_status *widget) {
+    const struct status_state *state = &widget->state;
+    struct portrait p;
 
-    // Draw battery
-    draw_battery(canvas, state);
+    portrait_begin(&p, widget->obj, widget->cbuf, widget->cbuf2, widget->cbuf3);
 
-    // Draw output status
-    lv_canvas_draw_text(canvas, 0, 0, CANVAS_SIZE, &label_dsc,
-                        state->connected ? LV_SYMBOL_WIFI : LV_SYMBOL_CLOSE);
+    draw_battery(p.canvas[0], state);
+    portrait_text(&p, 0, 0, CANVAS_SIZE, 16, &lv_font_montserrat_16, LV_TEXT_ALIGN_RIGHT,
+                  LVGL_FOREGROUND, state->connected ? LV_SYMBOL_WIFI : LV_SYMBOL_CLOSE);
 
-    // Rotate canvas
-    rotate_canvas(canvas, cbuf);
+    uint8_t index = highest_layer(state->layers);
+    bool win = state->layers & BIT(WIN_LAYER);
+    const struct layer_legend *legend = layer_legend_get(index);
+
+    if (!LAYER_LEGENDS_ENABLED) {
+        /* Ander bord zonder layer-relay: alleen de status bovenin. */
+    } else if (index <= WIN_LAYER || legend == NULL) {
+        portrait_bar(&p, 18, "LAYERS", LV_TEXT_ALIGN_LEFT);
+        portrait_lines(&p, 32, layer_overview, LAYER_OVERVIEW_COUNT);
+        portrait_bar(&p, 142, win ? "WIN" : "MAC", LV_TEXT_ALIGN_CENTER);
+    } else {
+        portrait_bar(&p, 18, legend->title, LV_TEXT_ALIGN_LEFT);
+        portrait_lines(&p, 32, legend->right, LEGEND_MAX_LINES);
+    }
+
+    portrait_end(&p);
 }
 
 static void set_battery_status(struct zmk_widget_status *widget,
@@ -62,7 +82,7 @@ static void set_battery_status(struct zmk_widget_status *widget,
 
     widget->state.battery = state.level;
 
-    draw_top(widget->obj, widget->cbuf, &widget->state);
+    draw_screen(widget);
 }
 
 static void battery_status_update_cb(struct battery_status_state state) {
@@ -95,7 +115,12 @@ static void set_connection_status(struct zmk_widget_status *widget,
                                   struct peripheral_status_state state) {
     widget->state.connected = state.connected;
 
-    draw_top(widget->obj, widget->cbuf, &widget->state);
+    /* Zonder verbinding is de laatst ontvangen layer niet meer betrouwbaar. */
+    if (!state.connected) {
+        widget->state.layers = BIT(0);
+    }
+
+    draw_screen(widget);
 }
 
 static void output_status_update_cb(struct peripheral_status_state state) {
@@ -107,29 +132,36 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_peripheral_status, struct peripheral_status_s
                             output_status_update_cb, get_state)
 ZMK_SUBSCRIPTION(widget_peripheral_status, zmk_split_peripheral_status_changed);
 
-#ifdef CONFIG_SHARP_MIP_ROTATE_180 // sets positions for default and flipped canvases
-int art_pos = 20;
-int top_pos = 0;
-#else
-int art_pos = 0;
-int top_pos = 92;
-#endif
+static struct layer_sync_state layer_sync_get_state(const zmk_event_t *eh) {
+    const struct zmk_layer_sync_changed *ev = as_zmk_layer_sync_changed(eh);
+    return (struct layer_sync_state){.layers = (ev != NULL) ? ev->state : BIT(0)};
+}
+
+static void layer_sync_update_cb(struct layer_sync_state state) {
+    struct zmk_widget_status *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        if (widget->state.layers != state.layers) {
+            widget->state.layers = state.layers;
+            draw_screen(widget);
+        }
+    }
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(widget_layer_sync, struct layer_sync_state, layer_sync_update_cb,
+                            layer_sync_get_state)
+ZMK_SUBSCRIPTION(widget_layer_sync, zmk_layer_sync_changed);
 
 int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget->obj = lv_obj_create(parent);
     lv_obj_set_size(widget->obj, 160, 68);
-    lv_obj_t *top = lv_canvas_create(widget->obj);
-    lv_obj_align(top, LV_ALIGN_TOP_LEFT, top_pos, 0);
-    lv_canvas_set_buffer(top, widget->cbuf, CANVAS_SIZE, CANVAS_SIZE, LV_IMG_CF_TRUE_COLOR);
+    portrait_create_canvases(widget->obj, widget->cbuf, widget->cbuf2, widget->cbuf3);
 
-    lv_obj_t *art = lv_img_create(widget->obj);
-    bool random = sys_rand32_get() & 1;
-    lv_img_set_src(art, random ? &balloon : &mountain);
-    lv_obj_align(art, LV_ALIGN_TOP_LEFT, art_pos, 0);
+    widget->state.layers = BIT(0);
 
     sys_slist_append(&widgets, &widget->node);
     widget_battery_status_init();
     widget_peripheral_status_init();
+    widget_layer_sync_init();
 
     return 0;
 }

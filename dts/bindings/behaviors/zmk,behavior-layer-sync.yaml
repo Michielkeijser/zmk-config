@@ -1,0 +1,8 @@
+# Stuurt de layer-state van de linkerhelft naar de rechterhelft (alleen voor het scherm).
+# Wordt niet in de keymap gebruikt, alleen door boards/shields/sharp_mip/layer_sync.c.
+
+description: Layer state relay to the split peripheral
+
+compatible: "zmk,behavior-layer-sync"
+
+include: zero_param.yaml
