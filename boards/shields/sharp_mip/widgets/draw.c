@@ -137,12 +137,14 @@ void portrait_key_lines(struct portrait *p, int y, const char *const *lines, int
         const char *action;
         split_line(pick_line(lines[i], overrides, max_overrides), key, sizeof(key), &action);
 
+        /* Vakje tegen de linkerrand en 2 px tussenruimte: zo passen 4 tekens
+         * achter een toets van 4 tekens (WASD Arrw). */
         int box_w = (int)strlen(key) * GLYPH_W + 2;
-        portrait_rect(p, 2, line_y, box_w, box_h, LVGL_FOREGROUND);
-        portrait_text(p, 3, line_y + text_dy, box_w, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT,
+        portrait_rect(p, 0, line_y, box_w, box_h, LVGL_FOREGROUND);
+        portrait_text(p, 1, line_y + text_dy, box_w, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT,
                       LVGL_BACKGROUND, key);
 
-        int action_x = 2 + box_w + 3;
+        int action_x = box_w + 2;
         portrait_text(p, action_x, line_y + text_dy, CANVAS_SIZE - action_x, 8,
                       &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT, LVGL_FOREGROUND, action);
     }

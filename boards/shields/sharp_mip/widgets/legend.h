@@ -12,7 +12,7 @@
  * Index = layer-index uit config/sofle_choc_pro.keymap:
  * 0 Mac, 1 Win, 2 lower, 3 raise, 4 adjust, 5 cockpit.
  *
- * Breedte: 1-teken-toets -> actie max. 6 tekens, 2 -> 5, 3 -> 4, 4 -> 3.
+ * Breedte: 1-teken-toets -> actie max. 7 tekens, 2 -> 6, 3 -> 5, 4 -> 4.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -51,7 +51,7 @@ static const struct layer_legend layer_legends[] = {
         .title = "LOWER",
         .knobs = {"L UNDO", "R WORD"},
         .left = {"Esc Stud", "1 Bri-", "2 Bri+", "3 Expose", "4 Search", "5 F5", "Q RClk",
-                 "E LClk", "WASD Arr", "Enc Win"},
+                 "E LClk", "WASD Arrw", "Enc Win"},
         .left_shift = {"WASD Sel"},
         .right = {"6 F6", "7 Prev", "8 Play", "9 Next", "0 Mute", "- Lock", "BS =", "N [",
                   "M ]", "\\ Stud", "Enc Mac"},
@@ -62,7 +62,7 @@ static const struct layer_legend layer_legends[] = {
         .knobs = {"L TRACK", "R SCREEN"},
         .left = {"1-5 F1-5", "Q Ins", "W PrtSc", "E Menu", "A Alt", "S Ctrl", "D Shift",
                  "G Caps", "Z Undo", "X Cut", "C Copy", "V Paste"},
-        .right = {"6+ F6-12", "Y PgUp", "I LClk", "P RClk", "H PgDn", "OKL; Arr"},
+        .right = {"6+ F6-12", "Y PgUp", "I LClk", "P RClk", "H PgDn", "OKL; Arrw"},
         .right_shift = {"OKL; Sel"},
     },
     [4] = {
