@@ -28,6 +28,8 @@ struct status_state {
     uint8_t layer_index;
     const char *layer_label;
     bool win;
+    uint8_t battery_right; /* 0 = nog onbekend */
+    bool caps;
 #else
     bool connected;
     uint32_t layers;

@@ -5,7 +5,8 @@
  *
  * Linkerscherm (central), staand 68 x 160:
  * - basislaag (Mac/Win): batterij + verbinding, grote layernaam, wat de
- *   draaiknoppen doen, Bluetooth-profielen en de modus (MAC/WIN);
+ *   draaiknoppen doen, batterij links/rechts, Caps Lock, Bluetooth-profielen
+ *   en de modus (MAC/WIN);
  * - een vastgehouden layer: titelbalk, knoppen en de legenda van de
  *   linkerhand (zie legend.h).
  */
@@ -30,6 +31,13 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/ble.h>
 #include <zmk/endpoints.h>
 #include <zmk/keymap.h>
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#include <zmk/split/central.h>
+#endif
+#if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
+#include <zmk/hid_indicators.h>
+#include <zmk/events/hid_indicators_changed.h>
+#endif
 
 /* Layer-index van de Windows-basislaag in config/sofle_choc_pro.keymap. */
 #define WIN_LAYER 1
@@ -75,38 +83,41 @@ static void draw_status_bar(struct portrait *p, const struct status_state *state
                   LVGL_FOREGROUND, output_text);
 }
 
-/* Vijf Bluetooth-profielen als dobbelsteen-vijf, op het middelste canvas. */
-static void draw_profiles(lv_obj_t *canvas, const struct status_state *state) {
-    lv_draw_arc_dsc_t arc_dsc;
-    init_arc_dsc(&arc_dsc, LVGL_FOREGROUND, 2);
-    lv_draw_arc_dsc_t arc_dsc_filled;
-    init_arc_dsc(&arc_dsc_filled, LVGL_FOREGROUND, 9);
-    lv_draw_label_dsc_t label_dsc;
-    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &lv_font_montserrat_18, LV_TEXT_ALIGN_CENTER);
-    lv_draw_label_dsc_t label_dsc_black;
-    init_label_dsc(&label_dsc_black, LVGL_BACKGROUND, &lv_font_montserrat_18,
-                   LV_TEXT_ALIGN_CENTER);
-
-    int circle_offsets[5][2] = {
-        {13, 13}, {55, 13}, {34, 34}, {13, 55}, {55, 55},
-    };
-
+/* Vijf Bluetooth-profielen als compacte rij hokjes; het actieve is gevuld. */
+static void draw_profiles(struct portrait *p, int y, const struct status_state *state) {
     for (int i = 0; i < 5; i++) {
+        int x = 2 + i * 13;
         bool selected = i == state->active_profile_index;
-
-        lv_canvas_draw_arc(canvas, circle_offsets[i][0], circle_offsets[i][1], 13, 0, 360,
-                           &arc_dsc);
-
-        if (selected) {
-            lv_canvas_draw_arc(canvas, circle_offsets[i][0], circle_offsets[i][1], 9, 0, 359,
-                               &arc_dsc_filled);
-        }
-
         char label[2];
         snprintf(label, sizeof(label), "%d", i + 1);
-        lv_canvas_draw_text(canvas, circle_offsets[i][0] - 8, circle_offsets[i][1] - 10, 16,
-                            (selected ? &label_dsc_black : &label_dsc), label);
+
+        portrait_rect(p, x, y, 12, 12, LVGL_FOREGROUND);
+        if (!selected) {
+            portrait_rect(p, x + 1, y + 1, 10, 10, LVGL_BACKGROUND);
+        }
+        portrait_text(p, x + 2, y + 2, 8, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT,
+                      selected ? LVGL_BACKGROUND : LVGL_FOREGROUND, label);
     }
+}
+
+/* Batterijregel: "L [====  ] 78". level 0 = onbekend. */
+static void draw_battery_line(struct portrait *p, int y, const char *side, uint8_t level) {
+    portrait_text(p, 2, y, 8, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT, LVGL_FOREGROUND, side);
+
+    portrait_rect(p, 12, y, 30, 8, LVGL_FOREGROUND);
+    portrait_rect(p, 13, y + 1, 28, 6, LVGL_BACKGROUND);
+    if (level > 0) {
+        portrait_rect(p, 14, y + 2, (level * 26 + 50) / 100, 4, LVGL_FOREGROUND);
+    }
+
+    char text[4];
+    if (level > 0) {
+        snprintf(text, sizeof(text), "%u", (unsigned int)(level > 100 ? 100 : level));
+    } else {
+        strcpy(text, "--");
+    }
+    portrait_text(p, 43, y, 24, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_RIGHT, LVGL_FOREGROUND,
+                  text);
 }
 
 static void draw_screen(struct zmk_widget_status *widget) {
@@ -133,7 +144,17 @@ static void draw_screen(struct zmk_widget_status *widget) {
         }
         portrait_rect(&p, 2, 65, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
 
-        draw_profiles(p.canvas[1], state);
+        draw_battery_line(&p, 69, "L", state->battery);
+        draw_battery_line(&p, 79, "R", state->battery_right);
+        portrait_rect(&p, 2, 90, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
+
+        if (state->caps) {
+            portrait_bar(&p, 94, "CAPS", LV_TEXT_ALIGN_CENTER);
+        }
+
+        portrait_text(&p, 2, 111, 64, 8, &lv_font_unscii_8, LV_TEXT_ALIGN_LEFT,
+                      LVGL_FOREGROUND, "BT");
+        draw_profiles(&p, 121, state);
 
         portrait_bar(&p, 142, state->win ? "WIN" : "MAC", LV_TEXT_ALIGN_CENTER);
     } else {
@@ -244,6 +265,58 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_layer_status, struct layer_status_state, laye
 
 ZMK_SUBSCRIPTION(widget_layer_status, zmk_layer_state_changed);
 
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+struct peripheral_battery_state {
+    uint8_t level;
+};
+
+static void peripheral_battery_update_cb(struct peripheral_battery_state state) {
+    struct zmk_widget_status *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        widget->state.battery_right = state.level;
+        draw_screen(widget);
+    }
+}
+
+static struct peripheral_battery_state peripheral_battery_get_state(const zmk_event_t *eh) {
+    const struct zmk_peripheral_battery_state_changed *ev =
+        as_zmk_peripheral_battery_state_changed(eh);
+    uint8_t level = 0;
+    if (ev != NULL) {
+        level = ev->state_of_charge;
+    } else {
+        zmk_split_central_get_peripheral_battery_level(0, &level);
+    }
+    return (struct peripheral_battery_state){.level = level};
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(widget_peripheral_battery, struct peripheral_battery_state,
+                            peripheral_battery_update_cb, peripheral_battery_get_state)
+ZMK_SUBSCRIPTION(widget_peripheral_battery, zmk_peripheral_battery_state_changed);
+#endif
+
+#if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
+struct caps_state {
+    bool caps;
+};
+
+static void caps_update_cb(struct caps_state state) {
+    struct zmk_widget_status *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        widget->state.caps = state.caps;
+        draw_screen(widget);
+    }
+}
+
+static struct caps_state caps_get_state(const zmk_event_t *eh) {
+    /* HID-LED-rapport: bit 1 = Caps Lock. */
+    return (struct caps_state){.caps = (zmk_hid_indicators_get_current_profile() & BIT(1)) != 0};
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(widget_caps, struct caps_state, caps_update_cb, caps_get_state)
+ZMK_SUBSCRIPTION(widget_caps, zmk_hid_indicators_changed);
+#endif
+
 int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget->obj = lv_obj_create(parent);
     lv_obj_set_size(widget->obj, 160, 68);
@@ -253,6 +326,12 @@ int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget_battery_status_init();
     widget_output_status_init();
     widget_layer_status_init();
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+    widget_peripheral_battery_init();
+#endif
+#if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
+    widget_caps_init();
+#endif
 
     return 0;
 }
