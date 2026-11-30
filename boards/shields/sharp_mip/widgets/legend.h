@@ -50,9 +50,9 @@ static const struct layer_legend layer_legends[] = {
     [2] = {
         .title = "LOWER",
         .knobs = {"L UNDO", "R WORD"},
-        .left = {"Esc Stud", "1 Bri-", "2 Bri+", "3 Expose", "4 Search", "5 F5", "Q RClk",
-                 "E LClk", "WASD Arrw", "Enc Win"},
-        .left_shift = {"WASD Sel"},
+        .left = {"Esc Stud", "1 Bri-", "2 Bri+", "3 Expose", "4 Search", "5 F5", "W RClk",
+                 "R LClk", "ESDF Arrw", "Enc Win"},
+        .left_shift = {"ESDF Sel"},
         .right = {"6 F6", "7 Prev", "8 Play", "9 Next", "0 Mute", "- Lock", "BS =", "N [",
                   "M ]", "\\ Stud", "Enc Mac"},
         .right_shift = {"BS +", "N {", "M }"},
