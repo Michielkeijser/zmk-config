@@ -148,7 +148,7 @@
 &studio_unlock  &kp C_BRI_DN  &kp C_BRI_UP  &kp C_AC_DESKTOP_SHOW_ALL_WINDOWS  &kp C_AC_SEARCH  &kp F5                              &kp F6             &kp C_PREV  &kp C_PP      &kp C_NEXT  &kp C_MUTE  &kp C_AL_LOCK
 &trans          &trans        &trans        &trans                             &trans           &trans                              &trans             &mkp LCLK   &kp UP_ARROW  &mkp RCLK   &trans      &kp EQUAL
 &trans          &trans        &trans        &trans                             &trans           &trans                              &trans             &kp LEFT    &kp DOWN      &kp RIGHT   &trans      &trans
-&trans          &trans        &trans        &trans                             &trans           &kp LEFT_BRACKET  &to 1     &to 0   &kp RIGHT_BRACKET  &trans      &trans        &trans      &trans      &studio_unlock
+&trans          &trans        &trans        &trans                             &trans           &none             &to 1     &to 0   &kp LEFT_BRACKET   &kp RIGHT_BRACKET  &trans        &trans      &trans      &studio_unlock
                               &trans        &trans                             &trans           &mo 2             &trans    &trans  &mo 3              &trans      &trans        &trans
             >;
 
