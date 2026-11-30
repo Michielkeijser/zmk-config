@@ -56,3 +56,30 @@ static inline bool layer_sync_track_shift(const zmk_event_t *eh, uint8_t *bits) 
     }
     return *bits != before;
 }
+
+/*
+ * Werkt een bitmasker van ingedrukte modifiers bij (bit 0-7 = LCtrl, LShift,
+ * LAlt, LGui, RCtrl, RShift, RAlt, RGui, zoals in het HID-rapport). Alleen
+ * echt ingedrukte modifier-toetsen tellen. Geeft true als het masker veranderde.
+ */
+static inline bool layer_sync_track_mods(const zmk_event_t *eh, uint8_t *mods) {
+    const struct zmk_keycode_state_changed *ev = as_zmk_keycode_state_changed(eh);
+    if (ev == NULL || ev->usage_page != LAYER_SYNC_USAGE_PAGE_KEYBOARD || ev->keycode < 0xE0 ||
+        ev->keycode > 0xE7) {
+        return false;
+    }
+
+    uint8_t bit = BIT(ev->keycode - 0xE0);
+    uint8_t before = *mods;
+    if (ev->state) {
+        *mods |= bit;
+    } else {
+        *mods &= ~bit;
+    }
+    return *mods != before;
+}
+
+#define MODS_CTRL (BIT(0) | BIT(4))
+#define MODS_SHIFT (BIT(1) | BIT(5))
+#define MODS_ALT (BIT(2) | BIT(6))
+#define MODS_GUI (BIT(3) | BIT(7))

@@ -30,6 +30,7 @@ struct status_state {
     bool win;
     bool caps;
     bool shift;
+    uint8_t mods; /* ingedrukte modifiers, zie layer_sync_track_mods */
 #else
     bool connected;
     uint32_t layers;

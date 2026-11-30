@@ -5,7 +5,8 @@
  *
  * Linkerscherm (central), staand 68 x 160:
  * - basislaag (Mac/Win): batterij + verbinding, grote layernaam, wat de
- *   draaiknoppen doen, Caps Lock (alleen als aan) en de Bluetooth-profielen;
+ *   draaiknoppen doen, een rij modifiers (Caps, Shift, Cmd/Win, Ctrl, Alt;
+ *   gevuld = actief) en de Bluetooth-profielen;
  * - een vastgehouden layer: titelbalk, knoppen en de legenda van de
  *   linkerhand (zie legend.h); met Shift de Shift-varianten en een pijltje
  *   in de titelbalk.
@@ -98,6 +99,54 @@ static void draw_profiles(struct portrait *p, int y, const struct status_state *
     }
 }
 
+/*
+ * Modifier-pictogrammen van 7 x 7 px, per rij een byte (bit 7 = links).
+ * Volgorde: Caps Lock, Shift, Cmd, Ctrl, Alt; plus Windows-logo voor Cmd in Win.
+ */
+static const uint8_t icon_caps[7] = {0x10, 0x38, 0x7C, 0x38, 0x38, 0x00, 0x38};
+static const uint8_t icon_shift[7] = {0x10, 0x28, 0x44, 0xEE, 0x28, 0x28, 0x38};
+static const uint8_t icon_cmd[7] = {0x44, 0xAA, 0x7C, 0x28, 0x7C, 0xAA, 0x44};
+static const uint8_t icon_ctrl[7] = {0x00, 0x00, 0x10, 0x28, 0x44, 0x82, 0x00};
+static const uint8_t icon_alt[7] = {0x00, 0xCE, 0x20, 0x10, 0x0E, 0x00, 0x00};
+static const uint8_t icon_win[7] = {0xEE, 0xEE, 0xEE, 0x00, 0xEE, 0xEE, 0xEE};
+
+static void draw_icon(struct portrait *p, int x, int y, const uint8_t *rows, lv_color_t color) {
+    for (int r = 0; r < 7; r++) {
+        int run_start = -1;
+        for (int c = 0; c <= 7; c++) {
+            bool on = c < 7 && (rows[r] & (0x80 >> c));
+            if (on && run_start < 0) {
+                run_start = c;
+            } else if (!on && run_start >= 0) {
+                portrait_rect(p, x + run_start, y + r, c - run_start, 1, color);
+                run_start = -1;
+            }
+        }
+    }
+}
+
+/* Rij van vijf vakjes; een actieve modifier is gevuld. */
+static void draw_modifiers(struct portrait *p, int y, const struct status_state *state) {
+    const uint8_t *icons[5] = {icon_caps, icon_shift, state->win ? icon_win : icon_cmd,
+                               icon_ctrl, icon_alt};
+    bool active[5] = {
+        state->caps,
+        (state->mods & MODS_SHIFT) != 0,
+        (state->mods & MODS_GUI) != 0,
+        (state->mods & MODS_CTRL) != 0,
+        (state->mods & MODS_ALT) != 0,
+    };
+
+    for (int i = 0; i < 5; i++) {
+        int x = 2 + i * 13;
+        portrait_rect(p, x, y, 12, 12, LVGL_FOREGROUND);
+        if (!active[i]) {
+            portrait_rect(p, x + 1, y + 1, 10, 10, LVGL_BACKGROUND);
+        }
+        draw_icon(p, x + 3, y + 3, icons[i], active[i] ? LVGL_BACKGROUND : LVGL_FOREGROUND);
+    }
+}
+
 static void draw_screen(struct zmk_widget_status *widget) {
     const struct status_state *state = &widget->state;
     struct portrait p;
@@ -122,9 +171,7 @@ static void draw_screen(struct zmk_widget_status *widget) {
         }
         portrait_rect(&p, 2, 68, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
 
-        if (state->caps) {
-            portrait_bar(&p, 132, "CAPS", LV_TEXT_ALIGN_CENTER, false);
-        }
+        draw_modifiers(&p, 133, state);
         draw_profiles(&p, 147, state);
     } else {
         /* Vastgehouden layer: titel, knoppen, legenda linkerhand */
@@ -258,30 +305,30 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_caps, struct caps_state, caps_update_cb, caps
 ZMK_SUBSCRIPTION(widget_caps, zmk_hid_indicators_changed);
 #endif
 
-struct shift_state {
-    uint8_t bits;
+struct mods_state {
+    uint8_t mods;
 };
 
-static uint8_t shift_bits;
+static uint8_t mods_bits;
 
-static void shift_update_cb(struct shift_state state) {
+static void mods_update_cb(struct mods_state state) {
     struct zmk_widget_status *widget;
     SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
-        bool shift = state.bits != 0;
-        if (widget->state.shift != shift) {
-            widget->state.shift = shift;
+        if (widget->state.mods != state.mods) {
+            widget->state.mods = state.mods;
+            widget->state.shift = (state.mods & MODS_SHIFT) != 0;
             draw_screen(widget);
         }
     }
 }
 
-static struct shift_state shift_get_state(const zmk_event_t *eh) {
-    layer_sync_track_shift(eh, &shift_bits);
-    return (struct shift_state){.bits = shift_bits};
+static struct mods_state mods_get_state(const zmk_event_t *eh) {
+    layer_sync_track_mods(eh, &mods_bits);
+    return (struct mods_state){.mods = mods_bits};
 }
 
-ZMK_DISPLAY_WIDGET_LISTENER(widget_shift, struct shift_state, shift_update_cb, shift_get_state)
-ZMK_SUBSCRIPTION(widget_shift, zmk_keycode_state_changed);
+ZMK_DISPLAY_WIDGET_LISTENER(widget_mods, struct mods_state, mods_update_cb, mods_get_state)
+ZMK_SUBSCRIPTION(widget_mods, zmk_keycode_state_changed);
 
 int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget->obj = lv_obj_create(parent);
@@ -292,7 +339,7 @@ int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget_battery_status_init();
     widget_output_status_init();
     widget_layer_status_init();
-    widget_shift_init();
+    widget_mods_init();
 #if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
     widget_caps_init();
 #endif
