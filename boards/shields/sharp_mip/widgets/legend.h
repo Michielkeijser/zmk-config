@@ -75,7 +75,7 @@ static const struct layer_legend layer_legends[] = {
     [5] = {
         .title = "COCKPIT",
         .knobs = {"L TABS", "R SCRLBK"},
-        .left = {"W Wkspc", "E Enum", "R Resize", "A PickIP", "S Save", "D Domain", "F Grab",
+        .left = {"W Wkspc", "E Enum", "R Resize", "A PickIP", "S SaveLog", "D Domain", "F Grab",
                  "Z Zoom", "X Copy", "C Cheats", "B Loot", "Spc Pick"},
         .right = {"- SplitD", "Y CopyIP", "U URL", "I SetIP", "O Opac", "P Tools", "HJKL Nav",
                   "N NewWS", "M Check", "/ Help", "\\ SplitR", "Enc Zoom"},
