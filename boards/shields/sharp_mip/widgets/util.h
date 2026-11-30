@@ -29,9 +29,11 @@ struct status_state {
     const char *layer_label;
     bool win;
     bool caps;
+    bool shift;
 #else
     bool connected;
     uint32_t layers;
+    bool shift;
 #endif
 };
 

@@ -5,9 +5,10 @@
  *
  * Linkerscherm (central), staand 68 x 160:
  * - basislaag (Mac/Win): batterij + verbinding, grote layernaam, wat de
- *   draaiknoppen doen, Bluetooth-profielen, Caps Lock en de modus (MAC/WIN);
+ *   draaiknoppen doen, Caps Lock (alleen als aan) en de Bluetooth-profielen;
  * - een vastgehouden layer: titelbalk, knoppen en de legenda van de
- *   linkerhand (zie legend.h).
+ *   linkerhand (zie legend.h); met Shift de Shift-varianten en een pijltje
+ *   in de titelbalk.
  */
 
 #include <zephyr/kernel.h>
@@ -20,6 +21,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include "status.h"
 #include "draw.h"
 #include "legend.h"
+#include "../layer_sync.h"
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
@@ -106,7 +108,7 @@ static void draw_screen(struct zmk_widget_status *widget) {
     const struct layer_legend *legend = layer_legend_get(state->layer_index);
 
     if (state->layer_index <= WIN_LAYER || legend == NULL) {
-        /* Basislaag */
+        /* Basislaag: naam, knoppen; onderaan CAPS (alleen als aan) en BT-profielen. */
         const char *name = (state->layer_label != NULL && strlen(state->layer_label) > 0)
                                ? state->layer_label
                                : (state->win ? "Win" : "Mac");
@@ -116,23 +118,22 @@ static void draw_screen(struct zmk_widget_status *widget) {
 
         const struct layer_legend *base = layer_legend_get(state->win ? WIN_LAYER : 0);
         if (base != NULL) {
-            portrait_lines(&p, 46, base->knobs, 2);
+            portrait_key_lines(&p, 47, base->knobs, 2, NULL, 0);
         }
-        portrait_rect(&p, 2, 65, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
+        portrait_rect(&p, 2, 68, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
 
-        /* Onderaan gestapeld: CAPS (alleen als aan), BT-profielen, modusbalk. */
         if (state->caps) {
-            portrait_bar(&p, 114, "CAPS", LV_TEXT_ALIGN_CENTER);
+            portrait_bar(&p, 132, "CAPS", LV_TEXT_ALIGN_CENTER, false);
         }
-        draw_profiles(&p, 128, state);
-
-        portrait_bar(&p, 142, state->win ? "WIN" : "MAC", LV_TEXT_ALIGN_CENTER);
+        draw_profiles(&p, 147, state);
     } else {
         /* Vastgehouden layer: titel, knoppen, legenda linkerhand */
-        portrait_bar(&p, 18, legend->title, LV_TEXT_ALIGN_LEFT);
-        portrait_lines(&p, 32, legend->knobs, 2);
-        portrait_rect(&p, 2, 50, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
-        portrait_lines(&p, 53, legend->left, LEGEND_MAX_LINES);
+        bool shift = state->shift && layer_legend_has_shift(legend);
+        portrait_bar(&p, 18, legend->title, LV_TEXT_ALIGN_LEFT, shift);
+        portrait_key_lines(&p, 31, legend->knobs, 2, NULL, 0);
+        portrait_rect(&p, 2, 51, CANVAS_SIZE - 4, 1, LVGL_FOREGROUND);
+        portrait_key_lines(&p, 53, legend->left, LEGEND_MAX_LINES,
+                           shift ? legend->left_shift : NULL, LEGEND_MAX_SHIFT);
     }
 
     portrait_end(&p);
@@ -257,6 +258,31 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_caps, struct caps_state, caps_update_cb, caps
 ZMK_SUBSCRIPTION(widget_caps, zmk_hid_indicators_changed);
 #endif
 
+struct shift_state {
+    uint8_t bits;
+};
+
+static uint8_t shift_bits;
+
+static void shift_update_cb(struct shift_state state) {
+    struct zmk_widget_status *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        bool shift = state.bits != 0;
+        if (widget->state.shift != shift) {
+            widget->state.shift = shift;
+            draw_screen(widget);
+        }
+    }
+}
+
+static struct shift_state shift_get_state(const zmk_event_t *eh) {
+    layer_sync_track_shift(eh, &shift_bits);
+    return (struct shift_state){.bits = shift_bits};
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(widget_shift, struct shift_state, shift_update_cb, shift_get_state)
+ZMK_SUBSCRIPTION(widget_shift, zmk_keycode_state_changed);
+
 int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget->obj = lv_obj_create(parent);
     lv_obj_set_size(widget->obj, 160, 68);
@@ -266,6 +292,7 @@ int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget_battery_status_init();
     widget_output_status_init();
     widget_layer_status_init();
+    widget_shift_init();
 #if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
     widget_caps_init();
 #endif
