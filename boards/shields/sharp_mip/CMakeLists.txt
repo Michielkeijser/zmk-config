@@ -12,3 +12,9 @@ if(CONFIG_ZMK_DISPLAY AND CONFIG_SHARP_MIP_WIDGET_STATUS)
     zephyr_library_sources(widgets/peripheral_status.c)
   endif()
 endif()
+
+# Basislayer per Bluetooth-profiel; doet alleen iets als de keymap een
+# zmk,bt-profile-layers-node heeft (nu alleen de Sofle).
+if(NOT CONFIG_ZMK_SPLIT OR CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+  zephyr_library_sources(bt_profile_layers.c)
+endif()

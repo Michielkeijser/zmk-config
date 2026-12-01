@@ -44,6 +44,15 @@
         };
     };
 
+    // Basislayer volgt het Bluetooth-profiel: BT 1 (BT_SEL 0) = Mac,
+    // BT 2 (BT_SEL 1) = Windows. &to 0 / &to 1 op lower blijft werken als
+    // handmatige override tot de volgende profielwissel.
+    // Code: boards/shields/sharp_mip/bt_profile_layers.c
+    bt_profile_layers {
+        compatible = "zmk,bt-profile-layers";
+        layers = <MAC WIN>;
+    };
+
     behaviors {
         Underglow_brightness: Underglow_brightness {
             compatible = "zmk,behavior-sensor-rotate";

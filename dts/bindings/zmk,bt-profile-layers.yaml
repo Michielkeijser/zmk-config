@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+#
+# Koppelt Bluetooth-profielen aan een basislayer. Gebruikt door
+# boards/shields/sharp_mip/bt_profile_layers.c (alleen op de central).
+
+description: Activeer een vaste layer per Bluetooth-profiel
+
+compatible: "zmk,bt-profile-layers"
+
+properties:
+  layers:
+    type: array
+    required: true
+    description: |
+      Layer per profiel-index: element 0 hoort bij BT-profiel 0 (BT_SEL 0),
+      element 1 bij profiel 1, enz. Profielen buiten de lijst laten de
+      layers ongemoeid.
